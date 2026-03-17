@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delta Neutral Scanner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;600&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#07090d;color:#ddd;font-family:'Inter',sans-serif;min-height:100vh;padding:24px 28px}
+
+  /* HEADER */
+  .top-label{font-size:10px;color:#0f8;letter-spacing:4px;text-transform:uppercase;margin-bottom:8px;font-family:monospace}
+  h1{font-size:24px;font-weight:900;color:#fff;letter-spacing:-1px}
+  .header-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .controls{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input[type=text]{background:#ffffff08;border:1px solid #fff2;color:#aaa;border-radius:8px;padding:6px 10px;font-family:monospace;font-size:11px;width:200px}
+  input[type=number]{background:#ffffff08;border:1px solid #fff2;color:#fff;border-radius:8px;padding:6px 10px;font-family:monospace;font-size:13px;width:90px}
+  .btn{border:none;border-radius:8px;padding:7px 16px;cursor:pointer;font-weight:700;font-size:12px;font-family:'Inter',sans-serif;transition:all .15s}
+  .btn-green{background:#0f8;color:#000}
+  .btn-green:disabled{background:#111;color:#444;cursor:default}
+  .btn-dim{background:#ffffff08;border:1px solid #fff2;color:#555}
+  .btn-dim.on{background:#0f82;border-color:#0f8;color:#0f8}
+  .meta{font-size:11px;color:#333;margin-top:4px;display:flex;gap:14px;flex-wrap:wrap}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
+  .dot.live{background:#0f8;box-shadow:0 0 4px #0f8}.dot.mock{background:#fa0}
+
+  /* PLATFORM SELECTOR */
+  .platform-selector{
+    background:#0d1117;border:1px solid #ffffff10;border-radius:16px;
+    padding:20px 24px;margin:16px 0;display:flex;align-items:center;gap:20px;flex-wrap:wrap
+  }
+  .ps-label{font-size:11px;color:#555;text-transform:uppercase;letter-spacing:1px;font-weight:700;min-width:60px}
+  .ps-platforms{display:flex;gap:8px;flex-wrap:wrap}
+  .ps-btn{
+    display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;
+    border:2px solid #ffffff10;background:#ffffff05;cursor:pointer;transition:all .15s;
+    font-family:'Inter',sans-serif;
+  }
+  .ps-btn:hover{border-color:#ffffff25;background:#ffffff08}
+  .ps-btn.selected-a{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,transparent)}
+  .ps-btn.selected-b{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,transparent)}
+  .ps-btn.selected-a .ps-badge{background:var(--pc);color:#000}
+  .ps-btn.selected-b .ps-badge{background:var(--pc);color:#000}
+  .ps-name{font-size:13px;font-weight:700;color:#ccc}
+  .ps-chain{font-size:10px;color:#444}
+  .ps-badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:4px;background:#ffffff10;color:#555;min-width:20px;text-align:center}
+  .ps-arrow{font-size:20px;color:#333}
+  .ps-vs{font-size:18px;color:#333;font-weight:800;padding:0 4px}
+  .ps-combo-label{
+    margin-left:auto;text-align:right;
+    font-size:12px;font-weight:700;padding:8px 14px;border-radius:8px;
+    border:1px solid #ffffff15;background:#ffffff06;color:#888
+  }
+  .ps-combo-label span{display:block;font-size:10px;color:#444;font-weight:400;margin-top:2px}
+
+  /* ERROR */
+  .error-box{background:#f001;border:1px solid #f444;border-radius:10px;padding:12px 16px;margin:10px 0;font-size:12px;color:#f88}
+  .error-box code{color:#fa0}
+
+  /* STATS */
+  .stats{display:flex;gap:10px;margin:16px 0;flex-wrap:wrap}
+  .stat{background:#ffffff07;border:1px solid #fff1;border-radius:12px;padding:12px 18px;min-width:130px}
+  .stat.hl{background:#0f81a;border-color:#0f8}
+  .stat .sl{font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;font-weight:600}
+  .stat .sv{font-size:22px;font-weight:900;color:#fff;margin:3px 0 1px}
+  .stat.hl .sv{color:#0f8}
+  .stat .ss{font-size:11px;color:#444}
+
+  /* SORT */
+  .sort-row{display:flex;gap:6px;align-items:center;margin-bottom:12px}
+  .sort-label{font-size:10px;color:#444;text-transform:uppercase;letter-spacing:1px;margin-right:4px}
+  .btn-sort{background:#ffffff07;border:1px solid #fff1;color:#555;border-radius:6px;padding:4px 12px;font-size:11px;font-family:monospace;cursor:pointer;font-weight:600}
+  .btn-sort.active{background:#0f82;border-color:#0f8;color:#0f8}
+
+  /* CARDS */
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+  .pair-card{background:#0d1117;border:2px solid #ffffff10;border-radius:14px;cursor:pointer;transition:border-color .15s,transform .12s;overflow:hidden}
+  .pair-card:hover{border-color:#ffffff28;transform:translateY(-1px)}
+  .pair-card.selected{border-color:#0f8}
+  .pair-card.positive{border-left:4px solid #0f8}
+  .pair-card.negative{border-left:4px solid #f44}
+
+  .card-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 10px;border-bottom:1px solid #ffffff08}
+  .card-symbol{font-size:17px;font-weight:800;color:#fff}
+  .card-net{font-size:21px;font-weight:900;font-family:monospace}
+  .card-net.pos{color:#0f8}.card-net.neg{color:#f44}
+  .card-pnl{font-size:11px;color:#555;text-align:right;margin-top:1px}
+
+  /* ACTION BOX */
+  .action-box{margin:10px 12px 0;border-radius:10px;padding:12px 14px;border:1px solid}
+  .action-box.profitable{background:linear-gradient(135deg,#0f8208,#0a0e12 80%);border-color:#0f84}
+  .action-box.unprofitable{background:#ffffff03;border-color:#fff1}
+  .action-title{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin-bottom:8px}
+  .action-title.green{color:#0f8}.action-title.red{color:#f88}
+  .action-row{display:flex;align-items:center;gap:8px;background:#ffffff08;border-radius:7px;padding:9px 12px;margin-bottom:5px;border:1px solid #ffffff08}
+  .action-row:last-child{margin-bottom:0}
+  .ar-platform{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;width:72px;flex-shrink:0}
+  .ar-dir{font-size:14px;font-weight:900;width:76px;flex-shrink:0}
+  .ar-dir.long{color:#0f8}.ar-dir.short{color:#f8a}
+  .ar-fee{margin-left:auto;text-align:right}
+  .ar-fee .fv{font-size:12px;font-family:monospace;color:#888}
+  .ar-fee .fl{font-size:10px;color:#444}
+
+  /* CARD DATA */
+  .card-data{display:grid;grid-template-columns:1fr 1fr 1fr;padding:6px 12px 12px;gap:4px}
+  .dc .dcl{font-size:9px;color:#444;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+  .dc .dcv{font-size:12px;font-weight:600;font-family:monospace}
+  .src-b{display:inline-block;font-size:9px;padding:1px 5px;border-radius:3px;font-family:monospace;font-weight:700;margin-right:3px}
+  .src-live{background:#0f82;color:#0f8}.src-mock{background:#fa02;color:#fa0}
+
+  /* LOADING */
+  .loading-box{text-align:center;padding:60px 0;color:#333}
+  .spin{font-size:30px;display:inline-block;animation:spin 1s linear infinite}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+  /* DETAIL */
+  .detail-panel{background:#0a0f14;border:1px solid #0f84;border-radius:14px;padding:22px;margin-top:14px}
+  .dp-header{display:flex;align-items:baseline;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+  .dp-symbol{font-size:20px;font-weight:900;color:#0f8}
+  .dp-sub{font-size:12px;color:#555}
+  .dp-strats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .dp-strat{background:#ffffff05;border:1px solid #fff1;border-radius:11px;padding:16px}
+  .dp-strat.best{background:#0f80c;border-color:#0f8}
+  .dp-strat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .dp-strat-name{font-size:12px;color:#888;font-weight:600}
+  .best-tag{background:#0f8;color:#000;font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px}
+  .dp-step{display:flex;align-items:center;gap:8px;border-radius:8px;padding:10px 12px;margin-bottom:6px;border:1px solid}
+  .dp-step.ls{background:#0f81a;border-color:#0f83}
+  .dp-step.ss{background:#f8a10d;border-color:#f8a13}
+  .dp-step-num{font-size:11px;font-weight:800;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .ls .dp-step-num{background:#0f8;color:#000}.ss .dp-step-num{background:#f8a;color:#000}
+  .dp-step-plat{font-size:12px;font-weight:800;min-width:72px;text-transform:uppercase;letter-spacing:1px}
+  .ls .dp-step-plat{color:#0f8}.ss .dp-step-plat{color:#f8a}
+  .dp-step-dir{font-size:14px;font-weight:900;min-width:64px}
+  .ls .dp-step-dir{color:#0f8}.ss .dp-step-dir{color:#f8a}
+  .dp-step-right{margin-left:auto;text-align:right}
+  .dp-step-right .sfee{font-size:12px;font-family:monospace;color:#bbb}
+  .dp-step-right .slbl{font-size:10px;color:#555}
+  .dp-net{display:flex;align-items:center;justify-content:space-between;background:#ffffff07;border-radius:9px;padding:12px 14px;border:1px solid #fff1;margin-top:8px}
+  .dp-net-v{font-size:24px;font-weight:900;font-family:monospace}
+  .dp-net-v.pos{color:#0f8}.dp-net-v.neg{color:#f44}
+  .dp-pnl-yr{font-size:17px;font-weight:800;text-align:right}
+  .dp-pnl-mo{font-size:11px;color:#555;text-align:right;margin-top:2px}
+
+
+  /* POSITIONS PANEL */
+  .pf-label{font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:3px;font-weight:600}
+  .pf-input{width:100%;background:#ffffff0d;border:1px solid #fff2;color:#fff;border-radius:6px;padding:7px 9px;font-family:monospace;font-size:12px}
+  .pf-input:focus{outline:none;border-color:#fff4}
+  .pf-input option{background:#111}
+  /* POSITIONS PANEL */
+  .positions-panel{background:#0d1117;border:1px solid #ffffff10;border-radius:14px;padding:20px 24px;margin:16px 0}
+  .pos-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .pos-title{font-size:13px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:1px}
+  .pos-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:14px;padding:14px;background:#ffffff05;border-radius:10px;border:1px solid #fff1}
+  .pos-form label{font-size:10px;color:#555;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:3px}
+  .pos-form input,.pos-form select{width:100%;background:#ffffff08;border:1px solid #fff2;color:#fff;border-radius:6px;padding:6px 8px;font-family:monospace;font-size:12px}
+  .pos-form select option{background:#111}
+  .pos-list{display:flex;flex-direction:column;gap:8px}
+  .pos-item{display:flex;align-items:center;gap:10px;background:#ffffff06;border-radius:9px;padding:11px 14px;border:1px solid #ffffff0a}
+  .pos-sym{font-size:14px;font-weight:800;color:#fff;min-width:70px}
+  .pos-plat{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;min-width:68px}
+  .pos-side-long{color:#0f8}.pos-side-short{color:#f8a}
+  .pos-detail{font-size:11px;color:#666;font-family:monospace}
+  .pos-liq{font-size:12px;font-weight:700;font-family:monospace}
+  .pos-liq.safe{color:#0f8}.pos-liq.warn{color:#fa0}.pos-liq.danger{color:#f44}
+  .pos-dist{font-size:10px;margin-top:1px}
+  .pos-del{margin-left:auto;background:#f441a;border:1px solid #f443;color:#f88;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:11px;font-weight:700}
+  .pos-del:hover{background:#f442a}
+  .pos-empty{font-size:12px;color:#333;text-align:center;padding:20px}
+  /* LEGEND */
+  .legend{margin-top:16px;padding:12px 18px;background:#ffffff03;border:1px solid #fff1;border-radius:10px;font-size:11px;color:#3a3a3a;line-height:1.9}
+  .legend strong{color:#555}
+</style>
+</head>
+<body>
+
+<div class="top-label">◈ Delta Neutral Scanner</div>
+<div class="header-row">
+  <h1>Delta Neutral</h1>
+  <div class="controls">
+    <input type="text" id="api-url" value="http://localhost:8000">
+    <span style="font-size:12px;color:#555;font-weight:600">Capital $</span>
+    <input type="number" id="capital" value="2000">
+    <button class="btn btn-dim" id="btn-auto" onclick="toggleAuto()">▷ Auto</button>
+    <button class="btn btn-green" id="btn-refresh" onclick="doRefresh()">⟳ Refresh</button>
+  </div>
+</div>
+<div class="meta" id="meta-row"></div>
+
+<!-- PLATFORM SELECTOR -->
+<div class="platform-selector">
+  <div>
+    <div class="ps-label" style="margin-bottom:8px">Plateforme A</div>
+    <div class="ps-platforms" id="ps-a"></div>
+  </div>
+  <div class="ps-vs">×</div>
+  <div>
+    <div class="ps-label" style="margin-bottom:8px">Plateforme B</div>
+    <div class="ps-platforms" id="ps-b"></div>
+  </div>
+  <div class="ps-combo-label" id="combo-label">
+    Chargement…<span>Sélectionne les 2 plateformes</span>
+  </div>
+</div>
+
+<div id="error-box" style="display:none" class="error-box"></div>
+<div class="stats" id="stats-row"></div>
+
+<div class="sort-row">
+  <span class="sort-label">Trier par</span>
+  <button class="btn-sort active" onclick="setSort('best')"   id="sort-best">Meilleur rendement</button>
+  <button class="btn-sort"        onclick="setSort('symbol')" id="sort-symbol">Paire A→Z</button>
+  <button class="btn-sort"        onclick="setSort('b_rate')" id="sort-b_rate">|Rate Plateforme B|</button>
+</div>
+
+<div id="cards-container">
+  <div class="loading-box"><span class="spin">⟳</span><p style="margin-top:10px;font-size:12px;color:#444">Connexion…</p></div>
+</div>
+
+<!-- POSITIONS PANEL -->
+<div class="positions-panel">
+  <div class="pos-header">
+    <div class="pos-title">🔔 Positions delta neutral</div>
+    <button class="btn btn-dim" onclick="toggleForm()" id="btn-add-pos">+ Nouveau trade</button>
+  </div>
+
+  <!-- FORM -->
+  <div id="pos-form" style="display:none">
+    <div style="background:#ffffff05;border:1px solid #fff1;border-radius:12px;padding:16px;margin-bottom:12px">
+      
+      <!-- Symbole + infos communes -->
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:flex-end">
+        <div><label class="pf-label">Paire</label>
+          <select id="pf-symbol" class="pf-input" style="width:120px">
+            <option value="OP/USD">OP/USD</option>
+            <option value="BTC/USD">BTC/USD</option>
+            <option value="ETH/USD">ETH/USD</option>
+            <option value="SOL/USD">SOL/USD</option>
+            <option value="ARB/USD">ARB/USD</option>
+            <option value="DOGE/USD">DOGE/USD</option>
+            <option value="AVAX/USD">AVAX/USD</option>
+            <option value="LINK/USD">LINK/USD</option>
+            <option value="XRP/USD">XRP/USD</option>
+          </select>
+        </div>
+        <div style="margin-left:auto;font-size:11px;color:#555;font-family:monospace;text-align:right;padding-bottom:4px">
+          Prix actuel : <span id="pf-current-price" style="color:#aaa">—</span><br>
+          <span id="pf-delta-check" style="color:#555"></span>
+        </div>
+      </div>
+
+      <!-- Deux sides côte à côte -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        
+        <!-- SHORT side -->
+        <div style="background:#f8a10a;border:1px solid #f8a13;border-radius:10px;padding:14px">
+          <div style="font-size:11px;font-weight:800;color:#f8a;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">SHORT ↓</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div><label class="pf-label">Plateforme</label>
+              <select id="pf-short-plat" class="pf-input">
+                <option value="extended">Extended</option>
+                <option value="grvt">GRVT</option>
+                <option value="avantis">Avantis</option>
+              </select>
+            </div>
+            <div><label class="pf-label">Prix entrée $</label>
+              <input type="number" id="pf-short-entry" class="pf-input" step="0.00001" placeholder="0.11700">
+            </div>
+            <div><label class="pf-label">Levier</label>
+              <input type="number" id="pf-short-lev" class="pf-input" value="3" min="1" max="50">
+            </div>
+            <div><label class="pf-label">Taille $</label>
+              <input type="number" id="pf-short-size" class="pf-input" value="100">
+            </div>
+            <div>
+              <label class="pf-label">Funding rate/h 
+                <span style="color:#333;font-weight:400">(auto si vide)</span>
+              </label>
+              <input type="number" id="pf-short-fr" class="pf-input" step="0.0000001" placeholder="auto">
+            </div>
+            <div style="background:#ffffff08;border-radius:6px;padding:8px;font-size:11px;font-family:monospace;color:#666" id="pf-short-liq-preview">
+              Liq : —
+            </div>
+          </div>
+        </div>
+
+        <!-- LONG side -->
+        <div style="background:#0f81a;border:1px solid #0f83;border-radius:10px;padding:14px">
+          <div style="font-size:11px;font-weight:800;color:#0f8;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">LONG ↑</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div><label class="pf-label">Plateforme</label>
+              <select id="pf-long-plat" class="pf-input">
+                <option value="grvt">GRVT</option>
+                <option value="extended">Extended</option>
+                <option value="avantis">Avantis</option>
+              </select>
+            </div>
+            <div><label class="pf-label">Prix entrée $</label>
+              <input type="number" id="pf-long-entry" class="pf-input" step="0.00001" placeholder="0.11703">
+            </div>
+            <div><label class="pf-label">Levier</label>
+              <input type="number" id="pf-long-lev" class="pf-input" value="3" min="1" max="50">
+            </div>
+            <div><label class="pf-label">Taille $</label>
+              <input type="number" id="pf-long-size" class="pf-input" value="100">
+            </div>
+            <div>
+              <label class="pf-label">Funding rate/h
+                <span style="color:#333;font-weight:400">(auto si vide)</span>
+              </label>
+              <input type="number" id="pf-long-fr" class="pf-input" step="0.0000001" placeholder="auto">
+            </div>
+            <div style="background:#ffffff08;border-radius:6px;padding:8px;font-size:11px;font-family:monospace;color:#666" id="pf-long-liq-preview">
+              Liq : —
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Résumé delta + bouton -->
+      <div id="pf-summary" style="margin-top:12px;background:#ffffff06;border-radius:9px;padding:12px 14px;font-size:12px;display:none">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn btn-green" style="flex:1" onclick="addPosition()">✓ Enregistrer & activer alertes</button>
+        <button class="btn btn-dim" onclick="toggleForm()">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pos-list" id="pos-list">
+    <div class="pos-empty">Aucun trade surveillé — clique "+ Nouveau trade"</div>
+  </div>
+</div>
+
+<div id="detail-panel"></div>
+
+<div class="legend">
+  <strong>📡 Sources</strong> · Avantis : SDK on-chain Base · GRVT : market-data.grvt.io · Extended : api.starknet.extended.exchange<br>
+  <strong>📐 Net</strong> = funding collecté − frais payés (annualisé) · Les fees Avantis (~15%/an) sont élevés → opportunités rares mais réelles lors de funding fort
+</div>
+
+<script>
+// ── ÉTAT ────────────────────────────────────────────────────────────────────
+const PLATFORMS = [
+  {id:'avantis',  name:'Avantis',  chain:'Base',     color:'#4af',    type:'fee'},
+  {id:'grvt',     name:'GRVT',     chain:'GRVT L2',  color:'#a78bfa', type:'funding'},
+  {id:'extended', name:'Extended', chain:'Starknet',  color:'#f97316', type:'funding'},
+];
+
+let platA = 'avantis', platB = 'grvt';
+let allData = [], sortBy = 'best', selected = null;
+let autoTimer = null, loading = false;
+
+const getApiUrl  = () => document.getElementById('api-url').value.trim() || 'http://localhost:8000';
+const getCapital = () => parseFloat(document.getElementById('capital').value) || 2000;
+const fmt = (v, sign=false) => (sign && v>0?'+':'') + v;
+const tierIcon = t => ({fire:'🔥',good:'🟢',weak:'🟡',negative:'🔴'}[t]||'—');
+const platColor = id => PLATFORMS.find(p=>p.id===id)?.color || '#888';
+const platName  = id => PLATFORMS.find(p=>p.id===id)?.name  || id;
+
+// ── PLATFORM SELECTOR ────────────────────────────────────────────────────────
+function buildSelector() {
+  ['a','b'].forEach(side => {
+    const container = document.getElementById('ps-'+side);
+    container.innerHTML = PLATFORMS.map(p => {
+      const isA = side==='a' && platA===p.id;
+      const isB = side==='b' && platB===p.id;
+      const sel = isA || isB;
+      return `<div class="ps-btn ${sel?(side==='a'?'selected-a':'selected-b'):''}"
+                   style="--pc:${p.color}"
+                   onclick="selectPlat('${side}','${p.id}')">
+        <div>
+          <div class="ps-name">${p.name}</div>
+          <div class="ps-chain">${p.chain}</div>
+        </div>
+        <div class="ps-badge">${sel?(side==='a'?'A':'B'):'·'}</div>
+      </div>`;
+    }).join('');
+  });
+  const cl = document.getElementById('combo-label');
+  const pa = PLATFORMS.find(p=>p.id===platA);
+  const pb = PLATFORMS.find(p=>p.id===platB);
+  cl.innerHTML = `<span style="color:${pa.color}">${pa.name}</span>
+    <span style="color:#333;font-size:14px"> × </span>
+    <span style="color:${pb.color}">${pb.name}</span>
+    <span>Combo sélectionné</span>`;
+}
+
+function selectPlat(side, id) {
+  if (side === 'a') {
+    if (id === platB) platB = platA; // swap si conflit
+    platA = id;
+  } else {
+    if (id === platA) platA = platB;
+    platB = id;
+  }
+  allData = [];
+  selected = null;
+  document.getElementById('cards-container').innerHTML =
+    '<div class="loading-box"><span class="spin">⟳</span><p style="margin-top:10px;font-size:12px;color:#444">Chargement…</p></div>';
+  document.getElementById('detail-panel').innerHTML = '';
+  document.getElementById('stats-row').innerHTML = '';
+  buildSelector();
+  doRefresh();
+}
+
+// ── FETCH ────────────────────────────────────────────────────────────────────
+async function doRefresh() {
+  if (loading) return;
+  loading = true;
+  const btn = document.getElementById('btn-refresh');
+  btn.disabled=true; btn.textContent='⟳ …';
+  document.getElementById('error-box').style.display='none';
+  try {
+    const url = `${getApiUrl()}/api/funding?platform_a=${platA}&platform_b=${platB}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    const j = await r.json();
+    allData = j.pairs || [];
+    updateMeta(j);
+    render();
+  } catch(e) {
+    const b = document.getElementById('error-box');
+    b.style.display='block';
+    b.innerHTML=`⚠ Backend inaccessible (${e.message}) — Lance <code>python3 -m uvicorn server:app --reload --port 8000</code>`;
+  } finally {
+    loading=false; btn.disabled=false; btn.textContent='⟳ Refresh';
+  }
+}
+
+function toggleAuto() {
+  const b = document.getElementById('btn-auto');
+  if (autoTimer) { clearInterval(autoTimer); autoTimer=null; b.textContent='▷ Auto'; b.classList.remove('on'); }
+  else { autoTimer=setInterval(doRefresh,60000); b.textContent='⏸ 60s'; b.classList.add('on'); }
+}
+function setSort(s) {
+  sortBy=s;
+  ['best','symbol','b_rate'].forEach(k=>document.getElementById('sort-'+k).classList.toggle('active',k===s));
+  render();
+}
+function updateMeta(j) {
+  const s=j.sources||{};
+  const la=s[platA+'_live']||0, lb=s[platB+'_live']||0, tot=s.total||allData.length;
+  document.getElementById('meta-row').innerHTML=
+    `<span>Mis à jour : ${new Date().toLocaleTimeString()}</span>
+     <span><span class="dot ${la>0?'live':'mock'}"></span>${platName(platA)} ${la}/${tot} live</span>
+     <span><span class="dot ${lb>0?'live':'mock'}"></span>${platName(platB)} ${lb}/${tot} live</span>`;
+}
+
+// ── STATS ────────────────────────────────────────────────────────────────────
+function renderStats() {
+  if (!allData.length) return;
+  const cap=getCapital();
+  const best=allData.reduce((b,c)=>c.opportunity.best_net_pct>(b?.opportunity?.best_net_pct??-999)?c:b,null);
+  const pos=allData.filter(p=>p.opportunity.best_net_pct>0).length;
+  const isP=(best?.opportunity?.best_net_pct??0)>0;
+  document.getElementById('stats-row').innerHTML=[
+    {l:'Meilleure opp', v:best?fmt(best.opportunity.best_net_pct,true)+'%':'—', s:best?.symbol||'—', hl:isP},
+    {l:'Paires rentables', v:pos+'/'+allData.length, s:'delta neutral positif', hl:false},
+    {l:'P&L max / an', v:best?'$'+((best.opportunity.best_net_pct/100)*cap).toFixed(0):'—', s:'sur $'+cap, hl:isP},
+    {l:'P&L max / mois', v:best?'$'+((best.opportunity.best_net_pct/100)*cap/12).toFixed(0):'—', s:'estimé', hl:false},
+  ].map(c=>`<div class="stat ${c.hl?'hl':''}"><div class="sl">${c.l}</div><div class="sv">${c.v}</div><div class="ss">${c.s}</div></div>`).join('');
+}
+
+// ── STEPS ────────────────────────────────────────────────────────────────────
+function getSteps(row) {
+  const {side_a, side_b, opportunity:opp, platform_a:pa, platform_b:pb} = row;
+
+  // Strat 1 : SHORT A + LONG B
+  // Strat 2 : LONG A + SHORT B
+  // Direction absolue depuis l'API — symétrique peu importe l'ordre A/B
+  const shortPlat = opp.short_platform;
+  const longPlat  = opp.long_platform;
+
+  if (pa === 'avantis' || pb === 'avantis') {
+    const avSide   = pa === 'avantis' ? side_a : side_b;
+    const otherSide= pa === 'avantis' ? side_b : side_a;
+    const otherPlat= pa === 'avantis' ? pb : pa;
+    const isAvShort= shortPlat === 'avantis';
+    const otherAnn = otherSide.annualized_rate_pct;
+    return [
+      {plat:platName('avantis'), color:platColor('avantis'),
+       dir: isAvShort ? 'SHORT ↓' : 'LONG ↑', cls: isAvShort ? 'ss' : 'ls',
+       fee: '-'+(isAvShort ? avSide.short_annual_pct : avSide.long_annual_pct)+'%/an',
+       lbl:'frais payés'},
+      {plat:platName(otherPlat), color:platColor(otherPlat),
+       dir: isAvShort ? 'LONG ↑' : 'SHORT ↓', cls: isAvShort ? 'ls' : 'ss',
+       fee: fmt(isAvShort ? otherAnn : -otherAnn, true)+'%/an',
+       lbl: (isAvShort ? otherAnn > 0 : otherAnn < 0) ? 'tu es payé' : 'tu payes'},
+    ];
+  } else {
+    // Deux plateformes funding — convention: taux positif = SHORT reçoit, LONG paie
+    const aAnn = side_a.annualized_rate_pct;
+    const bAnn = side_b.annualized_rate_pct;
+    const aIsShort = shortPlat === pa;
+    // SHORT reçoit si taux positif / LONG reçoit si taux négatif
+    const aRecoit = aIsShort ? aAnn > 0 : aAnn < 0;
+    const bRecoit = aIsShort ? bAnn < 0 : bAnn > 0;
+    return [
+      {plat:platName(pa), color:platColor(pa),
+       dir: aIsShort ? 'SHORT ↓' : 'LONG ↑', cls: aIsShort ? 'ss' : 'ls',
+       fee: fmt(Math.abs(aAnn), true)+'%/an',
+       lbl: aRecoit ? 'tu es payé' : 'tu payes'},
+      {plat:platName(pb), color:platColor(pb),
+       dir: aIsShort ? 'LONG ↑' : 'SHORT ↓', cls: aIsShort ? 'ls' : 'ss',
+       fee: fmt(Math.abs(bAnn), true)+'%/an',
+       lbl: bRecoit ? 'tu es payé' : 'tu payes'},
+    ];
+  }
+}
+
+// ── CARDS ────────────────────────────────────────────────────────────────────
+function sortedData() {
+  return [...allData].sort((a,b)=>{
+    if(sortBy==='best')   return b.opportunity.best_net_pct-a.opportunity.best_net_pct;
+    if(sortBy==='symbol') return a.symbol.localeCompare(b.symbol);
+    if(sortBy==='b_rate') return Math.abs(b.side_b?.annualized_rate_pct||0)-Math.abs(a.side_b?.annualized_rate_pct||0);
+    return 0;
+  });
+}
+
+function renderCards() {
+  if (!allData.length) return;
+  const cap=getCapital();
+  const html=sortedData().map(row=>{
+    const {symbol, side_a, side_b, opportunity:opp, platform_a:pa, platform_b:pb} = row;
+    const isPos=opp.best_net_pct>0;
+    const isSel=selected===symbol;
+    const pnlY=((opp.best_net_pct/100)*cap).toFixed(0);
+    const pnlM=((opp.best_net_pct/100)*cap/12).toFixed(0);
+    const steps=getSteps(row);
+
+    const stepsHtml=steps.map(s=>`
+      <div class="action-row">
+        <div class="ar-platform" style="color:${s.color}">${s.plat}</div>
+        <div class="ar-dir ${s.cls==='ls'?'long':'short'}">${s.dir}</div>
+        <div class="ar-fee"><div class="fv">${s.fee}</div><div class="fl">${s.lbl}</div></div>
+      </div>`).join('');
+
+    const bRate = side_b?.annualized_rate_pct||0;
+    const bSrc  = side_b?.source||'mock';
+    const aSrc  = side_a?.source||'mock';
+
+    return `
+    <div class="pair-card ${isPos?'positive':'negative'} ${isSel?'selected':''}" onclick="selectCard('${symbol}')">
+      <div class="card-top">
+        <div class="card-symbol">${symbol} <span style="font-size:15px">${tierIcon(opp.tier)}</span></div>
+        <div>
+          <div class="card-net ${isPos?'pos':'neg'}">${fmt(opp.best_net_pct,true)}%/an</div>
+          <div class="card-pnl">${isPos?'+':''}$${pnlY}/an · $${pnlM}/mois</div>
+        </div>
+      </div>
+      <div class="action-box ${isPos?'profitable':'unprofitable'}">
+        <div class="action-title ${isPos?'green':'red'}">${isPos?'✅ Positions à ouvrir':'⛔ Non rentable'}</div>
+        ${stepsHtml}
+      </div>
+      <div class="card-data">
+        <div class="dc"><div class="dcl">${platName(pb)} rate/an</div><div class="dcv" style="color:${bRate>0?'#f8a':'#8f8'}">${fmt(bRate.toFixed(2),true)}%</div></div>
+        <div class="dc"><div class="dcl">Net best</div><div class="dcv" style="color:${isPos?'#0f8':'#f44'}">${fmt(opp.best_net_pct,true)}%</div></div>
+        <div class="dc"><div class="dcl">Sources</div><div style="margin-top:3px">
+          <span class="src-b ${aSrc==='live'?'src-live':'src-mock'}">${platName(pa).slice(0,2)}</span>
+          <span class="src-b ${bSrc==='live'?'src-live':'src-mock'}">${platName(pb).slice(0,2)}</span>
+        </div></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('cards-container').innerHTML=`<div class="cards-grid">${html}</div>`;
+}
+
+// ── DETAIL ───────────────────────────────────────────────────────────────────
+function renderDetail() {
+  const panel=document.getElementById('detail-panel');
+  if (!selected) { panel.innerHTML=''; return; }
+  const row=allData.find(p=>p.symbol===selected);
+  if (!row) { panel.innerHTML=''; return; }
+  const {symbol, side_a, side_b, opportunity:opp, platform_a:pa, platform_b:pb} = row;
+  const cap=getCapital();
+
+  const bAnn = side_b?.annualized_rate_pct||0;
+  const paName=platName(pa), pbName=platName(pb);
+  const paColor=platColor(pa), pbColor=platColor(pb);
+
+  const buildStepHtml = (isS1) => {
+    if (pa === 'avantis') {
+      if (isS1) {
+        return [
+          {cls:'ss', plat:paName, color:paColor, dir:'SHORT ↓', fee:'-'+side_a.short_annual_pct+'%/an', lbl:'frais payés'},
+          {cls:'ls', plat:pbName, color:pbColor, dir:'LONG ↑',  fee:fmt(bAnn,true)+'%/an', lbl:bAnn>0?'tu es payé':'tu payes'},
+        ];
+      } else {
+        return [
+          {cls:'ls', plat:paName, color:paColor, dir:'LONG ↑',  fee:'-'+side_a.long_annual_pct+'%/an', lbl:'frais payés'},
+          {cls:'ss', plat:pbName, color:pbColor, dir:'SHORT ↓', fee:fmt(-bAnn,true)+'%/an', lbl:bAnn<0?'tu es payé':'tu payes'},
+        ];
+      }
+    } else {
+      const aAnn = side_a?.annualized_rate_pct||0;
+      if (isS1) {
+        return [
+          {cls:'ss', plat:paName, color:paColor, dir:'SHORT ↓', fee:fmt(Math.abs(aAnn),true)+'%/an', lbl:aAnn>0?'tu es payé':'tu payes'},
+          {cls:'ls', plat:pbName, color:pbColor, dir:'LONG ↑',  fee:fmt(Math.abs(bAnn),true)+'%/an', lbl:bAnn<0?'tu es payé':'tu payes'},
+        ];
+      } else {
+        return [
+          {cls:'ls', plat:paName, color:paColor, dir:'LONG ↑',  fee:fmt(Math.abs(aAnn),true)+'%/an', lbl:aAnn<0?'tu es payé':'tu payes'},
+          {cls:'ss', plat:pbName, color:pbColor, dir:'SHORT ↓', fee:fmt(Math.abs(bAnn),true)+'%/an', lbl:bAnn>0?'tu es payé':'tu payes'},
+        ];
+      }
+    }
+  };
+
+  const strategies = [
+    {label:`Strat 1 — SHORT ${paName} + LONG ${pbName}`,  net:opp.strat1_net_pct, steps:buildStepHtml(true)},
+    {label:`Strat 2 — LONG ${paName} + SHORT ${pbName}`,  net:opp.strat2_net_pct, steps:buildStepHtml(false)},
+  ];
+
+  const stratsHtml=strategies.map(s=>{
+    const isBest=s.net===opp.best_net_pct;
+    const pY=((s.net/100)*cap).toFixed(0), pM=((s.net/100)*cap/12).toFixed(0);
+    const nc=s.net>0?'#0f8':'#f44';
+    const stH=s.steps.map((st,i)=>`
+      <div class="dp-step ${st.cls}">
+        <div class="dp-step-num">${i+1}</div>
+        <div class="dp-step-plat" style="color:${st.color}">${st.plat}</div>
+        <div class="dp-step-dir">${st.dir}</div>
+        <div class="dp-step-right"><div class="sfee">${st.fee}</div><div class="slbl">${st.lbl}</div></div>
+      </div>`).join('');
+    return `
+      <div class="dp-strat ${isBest?'best':''}">
+        <div class="dp-strat-head">
+          <span class="dp-strat-name">${s.label}</span>
+          ${isBest?'<span class="best-tag">⭐ MEILLEURE</span>':''}
+        </div>
+        ${stH}
+        <div class="dp-net">
+          <div>
+            <div style="font-size:11px;color:#555;margin-bottom:3px">Net annualisé</div>
+            <div class="dp-net-v ${s.net>0?'pos':'neg'}">${fmt(s.net,true)}%</div>
+          </div>
+          <div>
+            <div class="dp-pnl-yr" style="color:${nc}">${s.net>0?'+':''}$${pY}/an</div>
+            <div class="dp-pnl-mo">${s.net>0?'+':''}$${pM}/mois</div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  panel.innerHTML=`
+    <div class="detail-panel">
+      <div class="dp-header">
+        <span class="dp-symbol">${symbol}</span>
+        <span class="dp-sub">$${cap/2} par side · <span style="color:${paColor}">${paName}</span> × <span style="color:${pbColor}">${pbName}</span></span>
+      </div>
+      <div class="dp-strats">${stratsHtml}</div>
+    </div>`;
+}
+
+function selectCard(sym) {
+  selected=selected===sym?null:sym;
+  renderCards(); renderDetail();
+  if (selected) setTimeout(()=>document.getElementById('detail-panel').scrollIntoView({behavior:'smooth',block:'nearest'}),50);
+}
+function render() { renderStats(); renderCards(); renderDetail(); }
+document.getElementById('capital').addEventListener('input', render);
+
+
+// ── POSITIONS ────────────────────────────────────────────────────────────────
+
+function calcLiqPrice(entry, leverage, side) {
+  const margin = (1 / leverage) * 0.9;
+  return side === 'short'
+    ? parseFloat((entry * (1 + margin)).toFixed(6))
+    : parseFloat((entry * (1 - margin)).toFixed(6));
+}
+
+function toggleForm() {
+  const f = document.getElementById('pos-form');
+  const isHidden = f.style.display === 'none';
+  f.style.display = isHidden ? 'block' : 'none';
+  if (isHidden) setupFormListeners();
+}
+
+function setupFormListeners() {
+  // Live preview liquidation + delta sur chaque changement
+  ['pf-short-entry','pf-short-lev','pf-short-size',
+   'pf-long-entry','pf-long-lev','pf-long-size','pf-symbol'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', updateFormPreview);
+  });
+  updateFormPreview();
+}
+
+function updateFormPreview() {
+  const shortEntry = parseFloat(document.getElementById('pf-short-entry').value);
+  const shortLev   = parseInt(document.getElementById('pf-short-lev').value) || 1;
+  const shortSize  = parseFloat(document.getElementById('pf-short-size').value) || 0;
+  const longEntry  = parseFloat(document.getElementById('pf-long-entry').value);
+  const longLev    = parseInt(document.getElementById('pf-long-lev').value) || 1;
+  const longSize   = parseFloat(document.getElementById('pf-long-size').value) || 0;
+
+  // Liq preview SHORT
+  if (shortEntry) {
+    const liq = calcLiqPrice(shortEntry, shortLev, 'short');
+    const dist = ((liq - shortEntry) / shortEntry * 100).toFixed(1);
+    const notional = (shortSize * shortLev).toFixed(0);
+    document.getElementById('pf-short-liq-preview').innerHTML =
+      `Liq : <span style="color:#f8a">$${liq}</span> (+${dist}%)<br>Notionnel : $${notional}`;
+  }
+
+  // Liq preview LONG
+  if (longEntry) {
+    const liq = calcLiqPrice(longEntry, longLev, 'long');
+    const dist = ((longEntry - liq) / longEntry * 100).toFixed(1);
+    const notional = (longSize * longLev).toFixed(0);
+    document.getElementById('pf-long-liq-preview').innerHTML =
+      `Liq : <span style="color:#0f8">$${liq}</span> (-${dist}%)<br>Notionnel : $${notional}`;
+  }
+
+  // Résumé delta
+  const summary = document.getElementById('pf-summary');
+  if (shortEntry && longEntry && shortSize && longSize) {
+    const shortNotional = shortSize * shortLev;
+    const longNotional  = longSize  * longLev;
+    const delta = longNotional - shortNotional;
+    const priceDiff = ((longEntry - shortEntry) / shortEntry * 100).toFixed(3);
+    const isNeutral = Math.abs(delta) < shortNotional * 0.05;
+    const deltaColor = isNeutral ? '#0f8' : '#fa0';
+    const deltaLabel = isNeutral ? '✓ Delta neutre' : '⚠ Déséquilibre';
+
+    summary.style.display = 'block';
+    summary.innerHTML = `
+      <div style="display:flex;gap:20px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:10px;color:#555;margin-bottom:2px">DELTA</div>
+          <div style="font-size:14px;font-weight:800;color:${deltaColor}">${deltaLabel}</div>
+          <div style="font-size:11px;color:#555">Écart notionnel : ${delta>0?'+':''}$${delta.toFixed(0)}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;color:#555;margin-bottom:2px">ÉCART DE PRIX</div>
+          <div style="font-size:14px;font-weight:700;font-family:monospace;color:#aaa">${priceDiff}%</div>
+          <div style="font-size:11px;color:#555">entre les deux entrées</div>
+        </div>
+        <div>
+          <div style="font-size:10px;color:#555;margin-bottom:2px">CAPITAL DÉPLOYÉ</div>
+          <div style="font-size:14px;font-weight:700;font-family:monospace;color:#aaa">$${(shortSize+longSize).toFixed(0)}</div>
+          <div style="font-size:11px;color:#555">$${shortNotional.toFixed(0)} + $${longNotional.toFixed(0)} notionnel</div>
+        </div>
+      </div>`;
+  } else {
+    summary.style.display = 'none';
+  }
+}
+
+// Récupère le funding rate actuel depuis le dashboard data
+function getCurrentFundingRate(symbol, platform) {
+  if (!allData.length) return null;
+  const row = allData.find(p => p.symbol === symbol);
+  if (!row) return null;
+  if (platform === row.platform_a) return row.side_a?.funding_rate ?? null;
+  if (platform === row.platform_b) return row.side_b?.funding_rate ?? null;
+  // cherche dans les deux sides
+  if (row.side_a?.platform === platform) return row.side_a?.funding_rate ?? null;
+  if (row.side_b?.platform === platform) return row.side_b?.funding_rate ?? null;
+  return null;
+}
+
+async function addPosition() {
+  const symbol    = document.getElementById('pf-symbol').value;
+  const shortPlat = document.getElementById('pf-short-plat').value;
+  const longPlat  = document.getElementById('pf-long-plat').value;
+  const shortEntry = parseFloat(document.getElementById('pf-short-entry').value);
+  const longEntry  = parseFloat(document.getElementById('pf-long-entry').value);
+  const shortLev   = parseInt(document.getElementById('pf-short-lev').value);
+  const longLev    = parseInt(document.getElementById('pf-long-lev').value);
+  const shortSize  = parseFloat(document.getElementById('pf-short-size').value);
+  const longSize   = parseFloat(document.getElementById('pf-long-size').value);
+
+  if (!shortEntry || !longEntry) { alert('Entrez les prix'); return; }
+
+  // Funding : manuel si renseigné, sinon auto depuis les données dashboard
+  const shortFrInput = document.getElementById('pf-short-fr').value;
+  const longFrInput  = document.getElementById('pf-long-fr').value;
+  // Funding initial : manuel si renseigné, sinon depuis le dashboard, sinon 0
+  const shortFrRaw = getCurrentFundingRate(symbol, shortPlat);
+  const longFrRaw  = getCurrentFundingRate(symbol, longPlat);
+  const shortFr = shortFrInput ? parseFloat(shortFrInput) : (shortFrRaw !== null ? shortFrRaw : 0);
+  const longFr  = longFrInput  ? parseFloat(longFrInput)  : (longFrRaw  !== null ? longFrRaw  : 0);
+
+  const trade = {
+    id: 'trade_' + Date.now(),
+    symbol,
+    short: {
+      platform: shortPlat, entry_price: shortEntry,
+      leverage: shortLev,  size_usd: shortSize,
+      initial_funding_rate: shortFr,
+      liq_price: calcLiqPrice(shortEntry, shortLev, 'short'),
+    },
+    long: {
+      platform: longPlat,  entry_price: longEntry,
+      leverage: longLev,   size_usd: longSize,
+      initial_funding_rate: longFr,
+      liq_price: calcLiqPrice(longEntry, longLev, 'long'),
+    },
+    created_at: new Date().toISOString(),
+  };
+
+  try {
+    await fetch(getApiUrl()+'/api/positions', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(trade),
+    });
+    document.getElementById('pos-form').style.display = 'none';
+    loadPositions();
+  } catch(e) { alert('Erreur: '+e.message); }
+}
+
+async function deletePosition(id) {
+  if (!confirm('Supprimer ce trade ?')) return;
+  await fetch(getApiUrl()+'/api/positions/'+id, {method:'DELETE'});
+  loadPositions();
+}
+
+async function loadPositions() {
+  try {
+    const r = await fetch(getApiUrl()+'/api/positions');
+    const j = await r.json();
+    renderPositions(j.positions || []);
+  } catch(e) {
+    document.getElementById('pos-list').innerHTML =
+      '<div class="pos-empty">Backend déconnecté</div>';
+  }
+}
+
+function renderPositions(positions) {
+  const el = document.getElementById('pos-list');
+  if (!positions.length) {
+    el.innerHTML = '<div class="pos-empty">Aucun trade surveillé — clique "+ Nouveau trade"</div>';
+    return;
+  }
+
+  el.innerHTML = positions.map(p => {
+    const s = p.short, l = p.long;
+    const sColor = {avantis:'#4af',grvt:'#a78bfa',extended:'#f97316'}[s?.platform]||'#888';
+    const lColor = {avantis:'#4af',grvt:'#a78bfa',extended:'#f97316'}[l?.platform]||'#888';
+    const notionalS = (s?.size_usd||0) * (s?.leverage||1);
+    const notionalL = (l?.size_usd||0) * (l?.leverage||1);
+    const delta     = notionalL - notionalS;
+    const isNeutral = Math.abs(delta) < notionalS * 0.05;
+    const priceDiff = s?.entry_price && l?.entry_price
+      ? ((l.entry_price - s.entry_price) / s.entry_price * 100).toFixed(3)
+      : '—';
+    // Funding annualisé selon plateforme
+    const frShortAnn = s?.initial_funding_rate
+      ? (s.platform === 'grvt'
+          ? (s.initial_funding_rate * (8760/8)).toFixed(2)
+          : (s.initial_funding_rate * 8760 * 100).toFixed(2))
+      : '—';
+    const frLongAnn = l?.initial_funding_rate
+      ? (l.platform === 'grvt'
+          ? (l.initial_funding_rate * (8760/8)).toFixed(2)
+          : (l.initial_funding_rate * 8760 * 100).toFixed(2))
+      : '—';
+
+    return `
+    <div class="pos-item" style="flex-direction:column;align-items:stretch;gap:10px">
+      <!-- Header -->
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="pos-sym">${p.symbol}</div>
+        <div style="font-size:11px;padding:2px 8px;border-radius:4px;background:${isNeutral?'#0f82':'#fa02'};color:${isNeutral?'#0f8':'#fa0'};font-weight:700">
+          ${isNeutral?'✓ Delta neutre':'⚠ Déséquilibré'}
+        </div>
+        <div style="font-size:11px;color:#444;margin-left:4px">Écart entrée : ${priceDiff}%</div>
+        <div style="margin-left:auto;font-size:11px;color:#444">${new Date(p.created_at).toLocaleDateString()}</div>
+        <button class="pos-del" onclick="deletePosition('${p.id}')">✕ Fermer</button>
+      </div>
+
+      <!-- Deux sides -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <!-- SHORT -->
+        <div style="background:#f8a10a;border:1px solid #f8a12;border-radius:8px;padding:10px 12px">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+            <span style="font-size:11px;font-weight:800;color:#f8a">SHORT ↓</span>
+            <span style="font-size:11px;font-weight:700;color:${sColor};text-transform:uppercase">${s?.platform||'—'}</span>
+          </div>
+          <div style="font-size:11px;font-family:monospace;color:#888;line-height:1.8">
+            Entrée : <span style="color:#ddd">$${s?.entry_price||'—'}</span><br>
+            Levier : <span style="color:#ddd">${s?.leverage||'—'}x</span> · $${s?.size_usd||0} → <span style="color:#ddd">$${notionalS.toFixed(0)}</span> notionnel<br>
+            Liq : <span style="color:#f8a">$${s?.liq_price||'—'}</span><br>
+            Funding entrée : <span style="color:#ddd">${frShortAnn}%/an</span>
+          </div>
+        </div>
+        <!-- LONG -->
+        <div style="background:#0f81a;border:1px solid #0f82;border-radius:8px;padding:10px 12px">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+            <span style="font-size:11px;font-weight:800;color:#0f8">LONG ↑</span>
+            <span style="font-size:11px;font-weight:700;color:${lColor};text-transform:uppercase">${l?.platform||'—'}</span>
+          </div>
+          <div style="font-size:11px;font-family:monospace;color:#888;line-height:1.8">
+            Entrée : <span style="color:#ddd">$${l?.entry_price||'—'}</span><br>
+            Levier : <span style="color:#ddd">${l?.leverage||'—'}x</span> · $${l?.size_usd||0} → <span style="color:#ddd">$${notionalL.toFixed(0)}</span> notionnel<br>
+            Liq : <span style="color:#0f8">$${l?.liq_price||'—'}</span><br>
+            Funding entrée : <span style="color:#ddd">${frLongAnn}%/an</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+setTimeout(loadPositions, 1500);
+
+// Init
+buildSelector();
+doRefresh();
+</script>
+</body>
+</html>

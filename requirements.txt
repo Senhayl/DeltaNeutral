@@ -1,0 +1,5 @@
+avantis-trader-sdk
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
